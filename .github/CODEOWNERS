@@ -1,0 +1,13 @@
+# Global ownership — cualquier cambio requiere mi aprobación.
+# Las secciones específicas abajo permiten granularidad si en el futuro
+# se incorporan colaboradores con acceso limitado a un dominio concreto.
+*                                   @hectorpalaciosromero
+
+/carebridge-api/                    @hectorpalaciosromero
+/carebridge-frontend/               @hectorpalaciosromero
+
+# Cambios aquí tienen impacto transversal sobre toda la plataforma.
+# Un error en docker-compose.yml o en un workflow puede tumbar todos los servicios.
+/.github/                           @hectorpalaciosromero
+/carebridge-api/docker-compose.yml  @hectorpalaciosromero
+/carebridge-api/monitoring/         @hectorpalaciosromero

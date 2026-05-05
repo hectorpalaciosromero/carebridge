@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<suppressions xmlns="https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.3.xsd">
+    <!--
+        OWASP Dependency-Check Suppressions
+        =====================================
+        Add false-positive CVE suppressions here with a justification comment.
+        Each suppression MUST include:
+          1. The CVE identifier
+          2. A brief justification explaining why the CVE does not apply
+          3. The date the suppression was reviewed
+
+        Example:
+        <suppress>
+            <notes>
+                CVE-YYYY-NNNNN: Not exploitable in our configuration because...
+                Reviewed: YYYY-MM-DD
+            </notes>
+            <cve>CVE-YYYY-NNNNN</cve>
+        </suppress>
+    -->
+</suppressions>

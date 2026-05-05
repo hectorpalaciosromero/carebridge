@@ -1,0 +1,86 @@
+# ──────────────────────────────────────────────────────────────
+# CareBridge — Dependabot Configuration
+# ──────────────────────────────────────────────────────────────
+# Automated dependency updates for all ecosystems in the
+# monorepo.  PRs are grouped by ecosystem to reduce noise
+# and assigned to the repository owner for review.
+# ──────────────────────────────────────────────────────────────
+
+version: 2
+
+updates:
+  # Java / Maven — backend microservices
+  - package-ecosystem: maven
+    directory: /carebridge-api
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: America/Lima
+    open-pull-requests-limit: 10
+    assignees:
+      - hectorpalaciosromero
+    commit-message:
+      prefix: "deps(backend)"
+    labels:
+      - dependencies
+      - backend
+    groups:
+      spring-boot:
+        patterns:
+          - "org.springframework*"
+      spring-cloud:
+        patterns:
+          - "org.springframework.cloud*"
+      testing:
+        patterns:
+          - "org.junit*"
+          - "org.mockito*"
+          - "org.assertj*"
+
+  # Node.js / npm — Angular frontend
+  - package-ecosystem: npm
+    directory: /carebridge-frontend
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: America/Lima
+    open-pull-requests-limit: 10
+    assignees:
+      - hectorpalaciosromero
+    commit-message:
+      prefix: "deps(frontend)"
+    labels:
+      - dependencies
+      - frontend
+    groups:
+      angular:
+        patterns:
+          - "@angular*"
+      primeng:
+        patterns:
+          - "primeng"
+          - "primeicons"
+
+  # Docker — base image updates
+  - package-ecosystem: docker
+    directory: /carebridge-api/auth-service-ws
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "deps(docker)"
+    labels:
+      - dependencies
+      - infrastructure
+
+  # GitHub Actions — workflow action versions
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "deps(ci)"
+    labels:
+      - dependencies
+      - ci-cd
