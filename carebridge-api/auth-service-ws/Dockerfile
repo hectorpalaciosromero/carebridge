@@ -5,7 +5,7 @@ COPY . .
 
 RUN --mount=type=cache,target=/root/.m2 mvn -pl auth-service-ws -am clean package -DskipTests
 
-FROM eclipse-temurin:17-jre
+FROM eclipse-temurin:25-jre
 RUN apt-get update && apt-get install -y wget && \
     addgroup --system appgroup && adduser --system --ingroup appgroup appuser
 
