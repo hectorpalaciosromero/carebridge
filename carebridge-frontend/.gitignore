@@ -1,0 +1,60 @@
+# See https://docs.github.com/get-started/getting-started-with-git/ignoring-files for more about ignoring files.
+
+# Compiled Output (Angular)
+/dist
+/tmp
+/out-tsc
+/bazel-out
+
+# NODE
+/node_modules
+npm-debug.log
+yarn-error.log
+package-lock.json.bak
+
+# Angular Cache
+/.angular/cache
+.angular/
+
+# TESTING / COVERAGE
+/coverage
+testem.log
+/libpeerconnection.log
+/typings
+
+# IDEs y editores
+.idea/
+.project
+.classpath
+.c9/
+*.launch
+.settings/
+*.sublime-workspace
+
+# VS CODE (ignora config local permite compartir la config del equipo)
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+.history/*
+
+# SASS / CSS
+.sass-cache/
+/connect.lock
+
+# ENV / CONFIG SENSIBLE (Seguridad)
+.env
+.env.*
+!.env.example
+src/environments/environment.local.ts
+
+# OS FILES
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+desktop.ini

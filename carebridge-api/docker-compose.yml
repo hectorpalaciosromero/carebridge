@@ -1,0 +1,577 @@
+x-logging: &default-logging
+  driver: "json-file"
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  # INFRASTRUCTURE / MIDDLEWARE
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    networks:
+      - carebridge-net
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+    healthcheck:
+      test: [ "CMD", "rabbitmq-diagnostics", "-q", "ping" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  mysql:
+    image: mysql:8.0
+    container_name: mysql
+    ports:
+      - "3306:3306"
+    environment:
+      - MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD}
+      - MYSQL_DATABASE=${MYSQL_DB}
+    volumes:
+      - mysql-data:/var/lib/mysql
+    networks:
+      - carebridge-net
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+    healthcheck:
+      test: [ "CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD}" ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  # DISCOVERY & CONFIGURATION
+  eureka-server:
+    build:
+      context: .
+      dockerfile: ./eureka-server/Dockerfile
+    container_name: eureka-server
+    ports:
+      - "8761:8761"
+    networks:
+      - carebridge-net
+    restart: on-failure
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+    healthcheck:
+      test: [ "CMD", "wget", "-qO-", "http://localhost:8761/actuator/health" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  config-server:
+    build:
+      context: .
+      dockerfile: ./config-server/Dockerfile
+    container_name: config-server
+    ports:
+      - "8888:8888"
+    environment:
+      - EUREKA_URI=${EUREKA_URI}
+      - RABBITMQ_HOST=${RABBITMQ_HOST}
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - carebridge-net
+    restart: on-failure
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+    healthcheck:
+      test: [ "CMD", "wget", "-qO-", "http://localhost:8888/actuator/health" ]
+      interval: 15s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+
+  # BUSINESS DOMAIN MICROSERVICES
+  auth-service-ws:
+    build:
+      context: .
+      dockerfile: ./auth-service-ws/Dockerfile
+    container_name: auth-service-ws
+    ports:
+      - "8083:8083"
+    environment:
+      - EUREKA_URI=${EUREKA_URI}
+      - CONFIG_SERVER_URI=${CONFIG_SERVER_URI}
+      - MYSQL_HOST=${MYSQL_HOST}
+      - MYSQL_PORT=${MYSQL_PORT}
+      - MYSQL_DB=${MYSQL_DB}
+      - MYSQL_USER=${MYSQL_USER}
+      - MYSQL_PASSWORD=${MYSQL_PASSWORD}
+      - JWT_SECRET=${JWT_SECRET}
+      - ZIPKIN_URI=http://zipkin:9411
+    depends_on:
+      mysql:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+      zipkin:
+        condition: service_started
+    restart: on-failure
+    networks:
+      - carebridge-net
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+    healthcheck:
+      # Usa el probe de Liveness de Spring Boot (requiere probes.enabled=true en application.properties).
+      # /actuator/health/liveness devuelve UP en cuanto el contexto Spring arranca -
+      # NO depende de Eureka ni de MySQL, lo que evita falsos negativos durante el registro.
+      # /actuator/health/readiness se usa para saber si puede recibir tráfico (Eureka ready).
+      test: [ "CMD-SHELL", "wget -qO- http://localhost:8083/actuator/health/liveness | grep -q '\"status\":\"UP\"' || exit 1" ]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+
+  paciente-service-ws:
+    build:
+      context: .
+      dockerfile: ./paciente-service-ws/Dockerfile
+    container_name: paciente-service-ws
+    ports:
+      - "8086:8086"
+    environment:
+      - CONFIG_SERVER_URI=${CONFIG_SERVER_URI}
+      - EUREKA_URI=${EUREKA_URI}
+      - MYSQL_HOST=${MYSQL_HOST}
+      - MYSQL_PORT=${MYSQL_PORT}
+      - MYSQL_DB=${MYSQL_DB}
+      - MYSQL_USER=${MYSQL_USER}
+      - MYSQL_PASSWORD=${MYSQL_PASSWORD}
+      - ZIPKIN_URI=http://zipkin:9411
+    depends_on:
+      config-server:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      zipkin:
+        condition: service_started
+      mysql:
+        condition: service_healthy
+    restart: on-failure
+    networks:
+      - carebridge-net
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  cita-service-ws:
+    build:
+      context: .
+      dockerfile: ./cita-service-ws/Dockerfile
+    container_name: cita-service-ws
+    ports:
+      - "8010:8010"
+    environment:
+      - CONFIG_SERVER_URI=${CONFIG_SERVER_URI}
+      - EUREKA_URI=${EUREKA_URI}
+      - MYSQL_HOST=${MYSQL_HOST}
+      - MYSQL_PORT=${MYSQL_PORT}
+      - MYSQL_DB=${MYSQL_DB}
+      - MYSQL_USER=${MYSQL_USER}
+      - MYSQL_PASSWORD=${MYSQL_PASSWORD}
+      - ZIPKIN_URI=http://zipkin:9411
+    depends_on:
+      config-server:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      zipkin:
+        condition: service_started
+      mysql:
+        condition: service_healthy
+    restart: on-failure
+    networks:
+      - carebridge-net
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  medico-service-ws:
+    build:
+      context: .
+      dockerfile: ./medico-service-ws/Dockerfile
+    container_name: medico-service-ws
+    ports:
+      - "8082:8082"
+    environment:
+      - CONFIG_SERVER_URI=${CONFIG_SERVER_URI}
+      - EUREKA_URI=${EUREKA_URI}
+      - MYSQL_HOST=${MYSQL_HOST}
+      - MYSQL_PORT=${MYSQL_PORT}
+      - MYSQL_DB=${MYSQL_DB}
+      - MYSQL_USER=${MYSQL_USER}
+      - MYSQL_PASSWORD=${MYSQL_PASSWORD}
+      - ZIPKIN_URI=http://zipkin:9411
+    depends_on:
+      config-server:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      zipkin:
+        condition: service_started
+      mysql:
+        condition: service_healthy
+    restart: on-failure
+    networks:
+      - carebridge-net
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  gestion-medicamentos-ws:
+    build:
+      context: .
+      dockerfile: ./gestion-medicamentos-ws/Dockerfile
+    container_name: gestion-medicamentos-ws
+    ports:
+      - "8081:8081"
+    environment:
+      - CONFIG_SERVER_URI=${CONFIG_SERVER_URI}
+      - EUREKA_URI=${EUREKA_URI}
+      - MYSQL_HOST=${MYSQL_HOST}
+      - MYSQL_PORT=${MYSQL_PORT}
+      - MYSQL_DB=${MYSQL_DB}
+      - MYSQL_USER=${MYSQL_USER}
+      - MYSQL_PASSWORD=${MYSQL_PASSWORD}
+      - ZIPKIN_URI=http://zipkin:9411
+    depends_on:
+      config-server:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      zipkin:
+        condition: service_started
+      mysql:
+        condition: service_healthy
+    restart: on-failure
+    networks:
+      - carebridge-net
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  notificaciones-service-ws:
+    build:
+      context: .
+      dockerfile: ./notificaciones-service-ws/Dockerfile
+    container_name: notificaciones-service-ws
+    ports:
+      - "8091:8091"
+    environment:
+      - CONFIG_SERVER_URI=${CONFIG_SERVER_URI}
+      - EUREKA_URI=${EUREKA_URI}
+      - RABBITMQ_HOST=${RABBITMQ_HOST}
+      - ZIPKIN_URI=http://zipkin:9411
+    depends_on:
+      config-server:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      zipkin:
+        condition: service_started
+    restart: on-failure
+    networks:
+      - carebridge-net
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  reportes-service-ws:
+    build:
+      context: .
+      dockerfile: ./reportes-service-ws/Dockerfile
+    container_name: reportes-service-ws
+    ports:
+      - "8090:8090"
+    environment:
+      - CONFIG_SERVER_URI=${CONFIG_SERVER_URI}
+      - EUREKA_URI=${EUREKA_URI}
+      - ZIPKIN_URI=http://zipkin:9411
+    depends_on:
+      config-server:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      zipkin:
+        condition: service_started
+    restart: on-failure
+    networks:
+      - carebridge-net
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  # API GATEWAY
+  api-gateway:
+    build:
+      context: .
+      dockerfile: ./api-gateway/Dockerfile
+    container_name: api-gateway
+    ports:
+      - "8001:8001"
+    environment:
+      - CONFIG_SERVER_URI=${CONFIG_SERVER_URI}
+      - EUREKA_URI=${EUREKA_URI}
+      - ZIPKIN_URI=http://zipkin:9411
+    # api-gateway descubre las rutas dinámicamente por Eureka.
+    # NO es necesario que auth-service-ws esté HEALTHY para arrancar:
+    # el gateway no tiene lógica de startup que dependa de auth.
+    # Usar service_started evita el bloqueo cuando auth reporta DOWN
+    # temporalmente durante el registro en Eureka.
+    depends_on:
+      auth-service-ws:
+        condition: service_started
+      paciente-service-ws:
+        condition: service_started
+      cita-service-ws:
+        condition: service_started
+      medico-service-ws:
+        condition: service_started
+      gestion-medicamentos-ws:
+        condition: service_started
+      notificaciones-service-ws:
+        condition: service_started
+      reportes-service-ws:
+        condition: service_started
+    restart: on-failure
+    networks:
+      - carebridge-net
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  # OBSERVABILITY STACK
+  zipkin:
+    image: openzipkin/zipkin:latest
+    container_name: zipkin
+    # Nota: la imagen openzipkin/zipkin:3 no incluye curl ni wget,
+    # por lo que no es posible hacer healthcheck HTTP sin añadir herramientas extra.
+    # Los microservicios usan condition: service_started para Zipkin, lo cual es suficiente:
+    # el exporter de OpenTelemetry reintenta el envío de spans automáticamente si Zipkin
+    # no está listo en el momento del primer span.
+    ports:
+      - "9411:9411"
+    networks:
+      - carebridge-net
+    restart: unless-stopped
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    user: "65534:65534"
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+    ports:
+      - "9090:9090"
+    networks:
+      - carebridge-net
+    # Prometheus NO debe depender de api-gateway:
+    # el monitoreo debe arrancar ANTES que los servicios para poder
+    # capturar métricas desde el primer momento. Si dependiera del gateway,
+    # quedaría bloqueado durante todo el tiempo que los microservicios tardan en iniciar.
+    restart: unless-stopped
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-admin}
+    networks:
+      - carebridge-net
+    depends_on:
+      - prometheus
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.15.3
+    container_name: elasticsearch
+    profiles: [ "observability" ]
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m
+    ports:
+      - "9200:9200"
+    volumes:
+      - elasticsearch-data:/usr/share/elasticsearch/data
+    networks:
+      - carebridge-net
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+
+  logstash:
+    image: docker.elastic.co/logstash/logstash:8.15.3
+    container_name: logstash
+    profiles: [ "observability" ]
+    ports:
+      - "5000:5000"
+      - "5044:5044"
+    volumes:
+      - ./monitoring/logstash/pipeline:/usr/share/logstash/pipeline
+    depends_on:
+      - elasticsearch
+    networks:
+      - carebridge-net
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:8.15.3
+    container_name: kibana
+    profiles: [ "observability" ]
+    environment:
+      - ELASTICSEARCH_HOSTS=http://elasticsearch:9200
+    ports:
+      - "5601:5601"
+    depends_on:
+      - elasticsearch
+    networks:
+      - carebridge-net
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  # LEGACY INTEGRATION (SOAP)
+
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    ports:
+      - "6379:6379"
+    networks:
+      - carebridge-net
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    volumes:
+      - redis-data:/data
+
+  seguro-legacy-mock:
+    build: ./seguro-legacy-mock-ws
+    container_name: seguro-legacy-mock
+    profiles: [ "development" ] # Solo en desarrollo - en producción se apunta a la aseguradora real
+    ports:
+      - "9091:9090"
+    networks:
+      - carebridge-net
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+    healthcheck:
+      test: [ "CMD-SHELL", "wget -qO- http://localhost:9090/actuator/health || exit 1" ]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
+  seguro-integration:
+    build: ./seguro-integration-ws
+    container_name: seguro-integration
+    ports:
+      - "8095:8095"
+    environment:
+      - EUREKA_URL=http://eureka-server:8761/eureka
+      - SOAP_SEGURO_URL=http://seguro-legacy-mock:9090/ws
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - MANAGEMENT_ZIPKIN_TRACING_ENDPOINT=http://zipkin:9411/api/v2/spans
+    depends_on:
+      redis:
+        condition: service_healthy
+      seguro-legacy-mock:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+    networks:
+      - carebridge-net
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 384M
+    healthcheck:
+      test: [ "CMD-SHELL", "wget -qO- http://localhost:8095/actuator/health || exit 1" ]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 45s
+
+networks:
+  carebridge-net:
+    driver: bridge
+
+volumes:
+  elasticsearch-data:
+  mysql-data:
+  redis-data:

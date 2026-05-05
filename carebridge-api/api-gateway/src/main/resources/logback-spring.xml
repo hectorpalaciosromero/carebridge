@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Distributed Tracing Entrypoint
+
+  Generación del traceId raíz (B3/W3C). 
+  Si el request no trae headers de traceo (ej. desde Angular), el Gateway asigna la raíz 
+  aquí para la propagación downstream.
+-->
+<configuration>
+  <springProperty name="APP_NAME" source="spring.application.name" defaultValue="api-gateway"/>
+  <property name="LOG_PATTERN"
+            value="%d{yyyy-MM-dd HH:mm:ss.SSS} [${APP_NAME}] %highlight(%-5level) [%X{traceId:--},%X{spanId:--}] %logger{36} - %msg%n"/>
+  <appender name="STDOUT" class="ch.qos.logback.core.ConsoleAppender">
+    <encoder><pattern>${LOG_PATTERN}</pattern><charset>UTF-8</charset></encoder>
+  </appender>
+  <logger name="com.netflix.eureka" level="WARN"/>
+  <logger name="com.netflix.discovery" level="WARN"/>
+  <logger name="org.springframework.cloud.gateway" level="INFO"/>
+  <logger name="io.micrometer.tracing" level="DEBUG"/>
+  <root level="INFO"><appender-ref ref="STDOUT"/></root>
+</configuration>

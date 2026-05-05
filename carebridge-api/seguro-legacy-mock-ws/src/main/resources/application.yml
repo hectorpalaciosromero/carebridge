@@ -1,0 +1,12 @@
+server:
+  port: 9090
+
+spring:
+  application:
+    name: seguro-legacy-mock-ws
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           xmlns:tns="http://carebridge.com/seguro"
+           targetNamespace="http://carebridge.com/seguro"
+           elementFormDefault="qualified">
+
+    <!-- Operation Binding: ValidarSeguro -->
+
+    <xs:element name="validarSeguroRequest">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="tipoDocumento" type="xs:string"/>
+                <xs:element name="numeroIdentificacion" type="xs:string"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+
+    <xs:element name="validarSeguroResponse">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="codigoRespuesta" type="xs:string"/>
+                <xs:element name="mensaje" type="xs:string"/>
+                <xs:element name="estadoPoliza" type="xs:string"/>
+                <xs:element name="aseguradora" type="xs:string"/>
+                <xs:element name="numeroPoliza" type="xs:string"/>
+                <xs:element name="fechaVencimiento" type="xs:string"/>
+                <xs:element name="planCobertura" type="xs:string"/>
+                <xs:element name="nombreAsegurado" type="xs:string"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+
+    <!-- Operation Binding: ConsultarCobertura -->
+
+    <xs:element name="consultarCoberturaRequest">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="numeroPoliza" type="xs:string"/>
+                <xs:element name="codigoProcedimiento" type="xs:string"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+
+    <xs:element name="consultarCoberturaResponse">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="codigoRespuesta" type="xs:string"/>
+                <xs:element name="mensaje" type="xs:string"/>
+                <xs:element name="porcentajeCobertura" type="xs:int"/>
+                <xs:element name="montoMaximo" type="xs:decimal"/>
+                <xs:element name="requiereAutorizacion" type="xs:boolean"/>
+                <xs:element name="procedimientoDescripcion" type="xs:string"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+
+</xs:schema>

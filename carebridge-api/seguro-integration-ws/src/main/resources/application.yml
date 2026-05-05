@@ -1,0 +1,32 @@
+# Bootstrap Local - seguro-integration-ws
+# La configuración centralizada reside en el Config Server (ver: config-repo/seguro-integration-ws.properties).
+# Este archivo contiene únicamente los enlaces de infraestructura inicial.
+
+spring:
+  application:
+    name: seguro-integration-ws
+  config:
+    import: optional:configserver:${CONFIG_SERVER_URI:http://localhost:8888}
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+  instance:
+    prefer-ip-address: true
+
+# Fallbacks locales (Standalone Dev)
+# Se sobrescriben dinámicamente si el Config Server está activo.
+server:
+  port: 8095
+
+spring.data.redis:
+  host: ${REDIS_HOST:localhost}
+  port: ${REDIS_PORT:6379}
+
+soap:
+  seguro:
+    url: ${SOAP_SEGURO_URL:http://localhost:9090/ws}
+
+spring.cache:
+  type: redis

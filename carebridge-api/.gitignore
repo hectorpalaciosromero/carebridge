@@ -1,0 +1,51 @@
+# Maven / Java
+target/
+*.class
+*.jar
+*.war
+*.ear
+
+# Spring Boot
+*.pid
+*.seed
+*.pid.lock
+
+# IDE - Eclipse / STS
+.project
+.classpath
+.factorypath
+.settings/
+.springBeans
+.sts4-cache/
+
+# IDE - IntelliJ
+.idea/
+*.iml
+out/
+
+# VS Code
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Secrets
+.env
+.env.*
+application-local.properties
+
+# Logs
+logs/
+*.log
+
+# Docker
+docker-compose.override.yml
+
+# Node
+node_modules/
+
+# Build outputs
+bin/
+build/
+dist/
