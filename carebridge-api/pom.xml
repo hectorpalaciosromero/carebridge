@@ -23,7 +23,7 @@
         <java.version>17</java.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
-        <spring-cloud.version>2024.0.0</spring-cloud.version>
+        <spring-cloud.version>2025.1.1</spring-cloud.version>
         <resilience4j.version>2.2.0</resilience4j.version>
         <springdoc.version>2.8.4</springdoc.version>
         <!-- Tracing: versiones gestionadas por el BOM de Spring Boot 3.4.1 -->
